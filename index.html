@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>体重管理</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --primary: #4f7cff;
+    --primary-dark: #3a63d8;
+    --danger: #e3534f;
+    --text: #222;
+    --muted: #777;
+    --border: #e3e6ee;
+    --good: #2fa36b;
+    --bad: #d35454;
+    --p1: #4f7cff;
+    --p2: #ff8a3d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 16px 80px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 16px;
+    text-align: center;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    border: 1px solid var(--border);
+  }
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  /* 人物切替タブ */
+  .person-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .person-tab {
+    padding: 14px 8px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    border: none;
+    transition: background 0.15s;
+    border-bottom: 3px solid transparent;
+  }
+  .person-tab:hover { background: #f6f7fb; }
+  .person-tab.active.p1 { color: var(--p1); border-bottom-color: var(--p1); background: #f0f4ff; }
+  .person-tab.active.p2 { color: var(--p2); border-bottom-color: var(--p2); background: #fff4ec; }
+  .person-tab .name {
+    display: block;
+    font-size: 15px;
+  }
+  .person-tab .sub {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-weight: normal;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .form-row.three { grid-template-columns: 1.2fr 1fr 1fr; }
+  .form-row.full { grid-template-columns: 1fr; }
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input[type="date"], input[type="time"], input[type="number"], input[type="text"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    background: #fff;
+    outline: none;
+  }
+  input:focus { border-color: var(--primary); }
+  button {
+    width: 100%;
+    padding: 12px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  button:hover { background: var(--primary-dark); }
+  button.secondary {
+    background: #fff;
+    color: var(--primary);
+    border: 1px solid var(--primary);
+  }
+  button.secondary:hover { background: #eef2ff; }
+  button.danger {
+    background: var(--danger);
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .stat {
+    text-align: center;
+    padding: 10px 4px;
+    background: #f9fafe;
+    border-radius: 8px;
+  }
+  .stat .label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .stat .value {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .stat .unit {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  .change.good { color: var(--good); }
+  .change.bad { color: var(--bad); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    padding: 10px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0;
+    width: auto;
+    margin: 0;
+    font-weight: bold;
+  }
+  .delete-btn:hover { background: none; color: #b53632; }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 24px 0;
+  }
+  .button-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .button-row button { margin-top: 0; }
+  .target-display {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .target-display strong { color: var(--text); }
+  .compare-toggle {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .compare-toggle input { width: auto; }
+  @media (max-width: 480px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form-row.three { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>体重管理</h1>
+
+  <!-- 人物切替タブ -->
+  <div class="person-tabs">
+    <button class="person-tab p1" data-person="p1">
+      <span class="name" id="tabName1">人物1</span>
+      <span class="sub" id="tabSub1">-</span>
+    </button>
+    <button class="person-tab p2" data-person="p2">
+      <span class="name" id="tabName2">人物2</span>
+      <span class="sub" id="tabSub2">-</span>
+    </button>
+  </div>
+
+  <!-- 入力フォーム -->
+  <div class="card">
+    <h2>記録を追加 (<span id="formPersonName"></span>)</h2>
+    <div class="form-row three">
+      <div>
+        <label for="date">日付</label>
+        <input type="date" id="date" />
+      </div>
+      <div>
+        <label for="time">時刻</label>
+        <input type="time" id="time" />
+      </div>
+      <div>
+        <label for="weight">体重 (kg)</label>
+        <input type="number" id="weight" step="0.1" min="0" placeholder="65.4" />
+      </div>
+    </div>
+    <div class="form-row full">
+      <div>
+        <label for="memo">メモ (任意)</label>
+        <input type="text" id="memo" placeholder="例: 朝食前 / 飲み会の翌日" />
+      </div>
+    </div>
+    <button id="addBtn">登録する</button>
+  </div>
+
+  <!-- 統計 -->
+  <div class="card">
+    <h2>サマリー</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="label">最新</div>
+        <div class="value"><span id="latest">-</span><span class="unit">kg</span></div>
+      </div>
+      <div class="stat">
+        <div class="label">前回比</div>
+        <div class="value" id="changeBox">-</div>
+      </div>
+      <div class="stat">
+        <div class="label">最低</div>
+        <div class="value"><span id="min">-</span><span class="unit">kg</span></div>
+      </div>
+      <div class="stat">
+        <div class="label">最高</div>
+        <div class="value"><span id="max">-</span><span class="unit">kg</span></div>
+      </div>
+    </div>
+    <div class="target-display" id="targetDisplay"></div>
+  </div>
+
+  <!-- グラフ -->
+  <div class="card">
+    <h2>推移グラフ</h2>
+    <label class="compare-toggle">
+      <input type="checkbox" id="compareToggle" />
+      もう1人分も重ねて表示する
+    </label>
+    <canvas id="chart" height="220"></canvas>
+  </div>
+
+  <!-- 目標体重 -->
+  <div class="card">
+    <h2>目標体重</h2>
+    <div class="form-row">
+      <div>
+        <label for="target">目標 (kg)</label>
+        <input type="number" id="target" step="0.1" min="0" placeholder="例: 60.0" />
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button id="saveTargetBtn" style="margin-top:0;">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 履歴 -->
+  <div class="card">
+    <h2>履歴</h2>
+    <div id="historyArea"></div>
+  </div>
+
+  <!-- 設定 -->
+  <div class="card">
+    <h2>設定</h2>
+    <div class="form-row">
+      <div>
+        <label for="name1">人物1の名前</label>
+        <input type="text" id="name1" />
+      </div>
+      <div>
+        <label for="name2">人物2の名前</label>
+        <input type="text" id="name2" />
+      </div>
+    </div>
+    <button class="secondary" id="saveNamesBtn">名前を保存</button>
+  </div>
+
+  <!-- データ操作 -->
+  <div class="card">
+    <h2>データ (現在の人物のみ)</h2>
+    <div class="button-row">
+      <button class="secondary" id="exportBtn">CSV出力</button>
+      <button class="danger" id="clearBtn">全データ削除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY  = "weightTrackerData_v2";
+  const LEGACY_KEY   = "weightTrackerData_v1";
+  const LEGACY_TARGET = "weightTrackerTarget_v1";
+
+  const COLORS = {
+    p1: { line: "#4f7cff", fill: "rgba(79,124,255,0.12)", target: "#4f7cff" },
+    p2: { line: "#ff8a3d", fill: "rgba(255,138,61,0.12)", target: "#ff8a3d" }
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  // データ構造:
+  // { selected: "p1"|"p2",
+  //   people: { p1: {name, target, records: [{date,time,weight,memo}]}, p2: {...} } }
+  let state = null;
+  let chart = null;
+
+  // ---- 永続化 ----
+  function load() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { state = JSON.parse(raw); } catch { state = null; }
+    }
+    if (!state || !state.people) {
+      // 初期化(レガシーデータがあれば移行)
+      const legacyRecords = (() => {
+        try { return JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]"); }
+        catch { return []; }
+      })();
+      const legacyTarget = (() => {
+        const t = localStorage.getItem(LEGACY_TARGET);
+        return t ? parseFloat(t) : null;
+      })();
+      state = {
+        selected: "p1",
+        people: {
+          p1: {
+            name: "人物1",
+            target: legacyTarget,
+            records: legacyRecords.map(r => ({ ...r, time: r.time || "" }))
+          },
+          p2: { name: "人物2", target: null, records: [] }
+        }
+      };
+      save();
+    }
+    // 既存のレコードに time フィールドがない場合の補完
+    ["p1","p2"].forEach(pid => {
+      const p = state.people[pid];
+      if (!p) state.people[pid] = { name: pid === "p1" ? "人物1" : "人物2", target: null, records: [] };
+      else p.records = p.records.map(r => ({ time: "", memo: "", ...r }));
+    });
+  }
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  // ---- アクセサ ----
+  function current() { return state.people[state.selected]; }
+  function other()   { return state.people[state.selected === "p1" ? "p2" : "p1"]; }
+
+  // ---- ユーティリティ ----
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+  function nowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  }
+  function formatDate(s) {
+    const [y, m, d] = s.split("-");
+    return `${y}/${m}/${d}`;
+  }
+  function recordKey(r) {
+    // ソートと重複判定用: "YYYY-MM-DD HH:MM"
+    return `${r.date} ${r.time || "00:00"}`;
+  }
+  function sortRecords(records) {
+    records.sort((a, b) => recordKey(a).localeCompare(recordKey(b)));
+  }
+  function escapeHtml(s) {
+    return (s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  // ---- 描画 ----
+  function render() {
+    sortRecords(current().records);
+    sortRecords(other().records);
+    renderTabs();
+    renderForm();
+    renderStats();
+    renderHistory();
+    renderChart();
+    renderTargetDisplay();
+    renderSettings();
+  }
+
+  function renderTabs() {
+    document.querySelectorAll(".person-tab").forEach(tab => {
+      const pid = tab.dataset.person;
+      tab.classList.toggle("active", pid === state.selected);
+    });
+    $("tabName1").textContent = state.people.p1.name || "人物1";
+    $("tabName2").textContent = state.people.p2.name || "人物2";
+    $("tabSub1").textContent = subText(state.people.p1);
+    $("tabSub2").textContent = subText(state.people.p2);
+  }
+  function subText(p) {
+    if (p.records.length === 0) return "未記録";
+    const latest = p.records[p.records.length - 1];
+    return `最新 ${latest.weight.toFixed(1)} kg`;
+  }
+
+  function renderForm() {
+    $("formPersonName").textContent = current().name;
+  }
+
+  function renderStats() {
+    const records = current().records;
+    if (records.length === 0) {
+      $("latest").textContent = "-";
+      $("min").textContent = "-";
+      $("max").textContent = "-";
+      $("changeBox").textContent = "-";
+      $("changeBox").className = "value";
+      return;
+    }
+    const weights = records.map(r => r.weight);
+    const latest = records[records.length - 1].weight;
+    $("latest").textContent = latest.toFixed(1);
+    $("min").textContent = Math.min(...weights).toFixed(1);
+    $("max").textContent = Math.max(...weights).toFixed(1);
+
+    const changeBox = $("changeBox");
+    if (records.length >= 2) {
+      const prev = records[records.length - 2].weight;
+      const diff = latest - prev;
+      const sign = diff > 0 ? "+" : "";
+      changeBox.innerHTML = `<span class="change ${diff > 0 ? 'bad' : (diff < 0 ? 'good' : '')}">${sign}${diff.toFixed(1)}</span><span class="unit">kg</span>`;
+    } else {
+      changeBox.textContent = "-";
+    }
+  }
+
+  function renderTargetDisplay() {
+    const el = $("targetDisplay");
+    const p = current();
+    if (p.target === null || p.target === undefined || isNaN(p.target)) {
+      el.textContent = "";
+      return;
+    }
+    if (p.records.length === 0) {
+      el.innerHTML = `目標: <strong>${p.target.toFixed(1)} kg</strong>`;
+      return;
+    }
+    const latest = p.records[p.records.length - 1].weight;
+    const diff = latest - p.target;
+    const sign = diff > 0 ? "+" : "";
+    const color = diff > 0 ? "var(--bad)" : "var(--good)";
+    el.innerHTML = `目標: <strong>${p.target.toFixed(1)} kg</strong>　目標まで <strong style="color:${color}">${sign}${diff.toFixed(1)} kg</strong>`;
+  }
+
+  function renderHistory() {
+    const records = current().records;
+    const area = $("historyArea");
+    if (records.length === 0) {
+      area.innerHTML = '<div class="empty">記録がまだありません</div>';
+      return;
+    }
+    const reversed = [...records].reverse();
+    let html = '<table><thead><tr><th>日時</th><th class="num">体重</th><th>メモ</th><th></th></tr></thead><tbody>';
+    reversed.forEach((r, idx) => {
+      const realIdx = records.length - 1 - idx;
+      const dt = `${formatDate(r.date)}${r.time ? ' ' + r.time : ''}`;
+      html += `<tr>
+        <td>${dt}</td>
+        <td class="num">${r.weight.toFixed(1)} kg</td>
+        <td>${escapeHtml(r.memo || "")}</td>
+        <td style="text-align:right;"><button class="delete-btn" data-idx="${realIdx}" title="削除">×</button></td>
+      </tr>`;
+    });
+    html += "</tbody></table>";
+    area.innerHTML = html;
+    area.querySelectorAll(".delete-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const i = parseInt(e.currentTarget.dataset.idx, 10);
+        const r = current().records[i];
+        if (confirm(`${formatDate(r.date)}${r.time ? ' ' + r.time : ''} の記録を削除しますか?`)) {
+          current().records.splice(i, 1);
+          save();
+          render();
+        }
+      });
+    });
+  }
+
+  function renderChart() {
+    const ctx = $("chart").getContext("2d");
+    const showCompare = $("compareToggle").checked;
+    const cur = current();
+    const oth = other();
+
+    // x軸ラベルは現在の人物の日時を使用(比較時は他方も同じ軸にプロットする)
+    const buildPoints = (p, color) => {
+      return p.records.map(r => ({
+        x: `${r.date}T${r.time || "00:00"}`,
+        y: r.weight
+      }));
+    };
+
+    const datasets = [{
+      label: cur.name,
+      data: cur.records.map(r => ({ x: `${r.date}T${r.time || "00:00"}`, y: r.weight })),
+      borderColor: COLORS[state.selected].line,
+      backgroundColor: COLORS[state.selected].fill,
+      borderWidth: 2,
+      tension: 0.25,
+      fill: !showCompare,
+      pointRadius: 4,
+      pointBackgroundColor: COLORS[state.selected].line,
+    }];
+
+    if (showCompare && oth.records.length > 0) {
+      const otherId = state.selected === "p1" ? "p2" : "p1";
+      datasets.push({
+        label: oth.name,
+        data: oth.records.map(r => ({ x: `${r.date}T${r.time || "00:00"}`, y: r.weight })),
+        borderColor: COLORS[otherId].line,
+        backgroundColor: COLORS[otherId].fill,
+        borderWidth: 2,
+        tension: 0.25,
+        fill: false,
+        pointRadius: 4,
+        pointBackgroundColor: COLORS[otherId].line,
+      });
+    }
+
+    if (cur.target !== null && cur.target !== undefined && !isNaN(cur.target) && cur.records.length > 0) {
+      const xs = cur.records.map(r => `${r.date}T${r.time || "00:00"}`);
+      datasets.push({
+        label: `${cur.name}の目標`,
+        data: xs.map(x => ({ x, y: cur.target })),
+        borderColor: COLORS[state.selected].target,
+        borderDash: [6, 4],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+      });
+    }
+
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: "line",
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        parsing: false,
+        plugins: {
+          legend: { display: true, labels: { boxWidth: 12 } },
+          tooltip: {
+            callbacks: {
+              title: (items) => {
+                const x = items[0].parsed.x;
+                const d = new Date(x);
+                return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+              },
+              label: (item) => `${item.dataset.label}: ${item.parsed.y.toFixed(1)} kg`
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: "time",
+            time: { unit: "day", tooltipFormat: "yyyy/MM/dd HH:mm", displayFormats: { day: "MM/dd" } },
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
+          },
+          y: {
+            ticks: { callback: v => v + " kg" }
+          }
+        }
+      }
+    });
+  }
+
+  function renderSettings() {
+    $("name1").value = state.people.p1.name;
+    $("name2").value = state.people.p2.name;
+    $("target").value = (current().target !== null && current().target !== undefined) ? current().target : "";
+  }
+
+  // ---- イベント ----
+  document.querySelectorAll(".person-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      state.selected = tab.dataset.person;
+      save();
+      render();
+    });
+  });
+
+  $("addBtn").addEventListener("click", () => {
+    const date = $("date").value;
+    const time = $("time").value;
+    const weight = parseFloat($("weight").value);
+    const memo = $("memo").value.trim();
+    if (!date) { alert("日付を入力してください"); return; }
+    if (isNaN(weight) || weight <= 0) { alert("体重を正しく入力してください"); return; }
+
+    const records = current().records;
+    // 同じ日付+時刻の記録があれば上書き確認
+    const existingIdx = records.findIndex(r => r.date === date && (r.time || "") === (time || ""));
+    if (existingIdx >= 0) {
+      if (!confirm(`${formatDate(date)}${time ? ' ' + time : ''} の記録は既に存在します。上書きしますか?`)) return;
+      records[existingIdx] = { date, time, weight, memo };
+    } else {
+      records.push({ date, time, weight, memo });
+    }
+    save();
+    render();
+    $("weight").value = "";
+    $("memo").value = "";
+    $("date").value = todayStr();
+    $("time").value = nowTimeStr();
+  });
+
+  $("saveTargetBtn").addEventListener("click", () => {
+    const v = $("target").value;
+    if (v === "") {
+      current().target = null;
+    } else {
+      const n = parseFloat(v);
+      if (isNaN(n) || n <= 0) { alert("目標体重を正しく入力してください"); return; }
+      current().target = n;
+    }
+    save();
+    render();
+    alert(current().target === null ? "目標体重をクリアしました" : `${current().name} の目標体重を ${current().target.toFixed(1)} kg に設定しました`);
+  });
+
+  $("saveNamesBtn").addEventListener("click", () => {
+    const n1 = $("name1").value.trim() || "人物1";
+    const n2 = $("name2").value.trim() || "人物2";
+    state.people.p1.name = n1;
+    state.people.p2.name = n2;
+    save();
+    render();
+    alert("名前を保存しました");
+  });
+
+  $("compareToggle").addEventListener("change", renderChart);
+
+  $("exportBtn").addEventListener("click", () => {
+    const records = current().records;
+    if (records.length === 0) { alert("出力するデータがありません"); return; }
+    const header = "日付,時刻,体重(kg),メモ\n";
+    const body = records.map(r =>
+      `${r.date},${r.time || ""},${r.weight},"${(r.memo || "").replace(/"/g, '""')}"`
+    ).join("\n");
+    const csv = "﻿" + header + body;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `weight_${current().name}_${todayStr()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $("clearBtn").addEventListener("click", () => {
+    if (!confirm(`${current().name} のすべての記録を削除します。よろしいですか?`)) return;
+    if (!confirm("本当に削除してよろしいですか? この操作は元に戻せません。")) return;
+    current().records = [];
+    save();
+    render();
+  });
+
+  // ---- 初期化 ----
+  load();
+  $("date").value = todayStr();
+  $("time").value = nowTimeStr();
+  render();
+</script>
+
+</body>
+</html>
